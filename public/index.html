@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Location Tracker</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  />
+
+  <style>
+    #map {
+      height: 70vh;
+      width: 100%;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-white min-h-screen">
+  <div class="max-w-7xl mx-auto px-4 py-6">
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-5">
+      <div>
+        <h1 class="text-3xl font-bold">Live Location Sharing</h1>
+        <p class="text-slate-400 mt-1">Enter your name, then allow location access.</p>
+      </div>
+
+      <div
+        id="status"
+        class="inline-flex items-center px-4 py-2 rounded-full bg-slate-800 text-slate-200 text-sm"
+      >
+        Waiting...
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+        <div id="map"></div>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+        <h2 class="text-xl font-semibold mb-4">Share Your Location</h2>
+
+        <label for="displayName" class="block text-sm text-slate-300 mb-2">Your Name</label>
+        <input
+          id="displayName"
+          type="text"
+          placeholder="Enter your name"
+          class="w-full mb-4 bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-white outline-none"
+        />
+
+        <div class="space-y-2 text-sm text-slate-300 break-all">
+          <p><span class="font-medium text-white">Session ID:</span> <span id="visitorId">-</span></p>
+          <p><span class="font-medium text-white">Latitude:</span> <span id="lat">-</span></p>
+          <p><span class="font-medium text-white">Longitude:</span> <span id="lng">-</span></p>
+          <p><span class="font-medium text-white">Accuracy:</span> <span id="accuracy">-</span></p>
+          <p><span class="font-medium text-white">Altitude:</span> <span id="altitude">-</span></p>
+          <p><span class="font-medium text-white">Heading:</span> <span id="heading">-</span></p>
+          <p><span class="font-medium text-white">Speed:</span> <span id="speed">-</span></p>
+        </div>
+
+        <button
+          id="shareBtn"
+          class="mt-5 w-full bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-3 rounded-xl transition"
+        >
+          Continue & Share Location
+        </button>
+
+        <p class="mt-4 text-xs text-slate-400 leading-5">
+          Your browser will ask for location permission only after you click the button.
+          If you allow it, your current location will be shown on the map and saved to the server.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

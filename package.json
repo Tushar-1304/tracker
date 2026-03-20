@@ -1,0 +1,16 @@
+{
+  "name": "realtime-tracker",
+  "version": "1.0.0",
+  "description": "Consent-based realtime location tracker with admin dashboard",
+  "main": "server.js",
+  "scripts": {
+    "start": "node --watch server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.7.0",
+    "cookie-parser": "^1.4.7",
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1"
+  }
+}

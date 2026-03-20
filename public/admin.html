@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Admin Tracker Dashboard</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    />
+
+    <style>
+      #adminMap {
+        height: 72vh;
+        width: 100%;
+      }
+    </style>
+  </head>
+  <body class="bg-slate-950 text-white min-h-screen">
+    <div class="max-w-7xl mx-auto px-4 py-6">
+      <div
+        class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-5"
+      >
+        <div>
+          <h1 class="text-3xl font-bold">Admin Live Tracker</h1>
+          <p class="text-slate-400 mt-1">
+            See all visitors who shared their location.
+          </p>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input
+            id="adminKey"
+            type="password"
+            placeholder="Enter admin key"
+            class="bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 outline-none w-full sm:w-80"
+          />
+          <button
+            id="loadBtn"
+            class="bg-blue-600 hover:bg-blue-700 px-5 py-3 rounded-xl font-semibold transition"
+          >
+            Connect
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
+        <div
+          class="xl:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden"
+        >
+          <div id="adminMap"></div>
+        </div>
+
+        <div
+          class="bg-slate-900 border border-slate-800 rounded-2xl p-4 max-h-[72vh] overflow-auto"
+        >
+          <h2 class="text-xl font-semibold mb-4">Tracked Visitors</h2>
+          <div id="visitorList" class="space-y-3 text-sm text-slate-300"></div>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="/socket.io/socket.io.js"></script>
+
+    <script>
+      const map = L.map("adminMap").setView([20.5937, 78.9629], 4);
+
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: "&copy; OpenStreetMap contributors",
+      }).addTo(map);
+
+      const socket = io();
+      const markers = new Map();
+      let adminKey = "";
+      let latestVisitors = [];
+      let selectedSessionId = null;
+
+      const defaultIcon = new L.Icon({
+        iconUrl:
+          "https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-blue.png",
+        shadowUrl:
+          "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
+        iconSize: [25, 41],
+        iconAnchor: [12, 41],
+        popupAnchor: [1, -34],
+        shadowSize: [41, 41],
+      });
+
+      const selectedIcon = new L.Icon({
+        iconUrl:
+          "https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-red.png",
+        shadowUrl:
+          "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
+        iconSize: [25, 41],
+        iconAnchor: [12, 41],
+        popupAnchor: [1, -34],
+        shadowSize: [41, 41],
+      });
+
+      function updateMarkerColors() {
+        for (const [sessionId, marker] of markers.entries()) {
+          marker.setIcon(
+            sessionId === selectedSessionId ? selectedIcon : defaultIcon,
+          );
+        }
+      }
+
+      function updateMarkerZIndex() {
+        for (const [sessionId, marker] of markers.entries()) {
+          if (sessionId === selectedSessionId) {
+            marker.setZIndexOffset(999);
+          } else {
+            marker.setZIndexOffset(0);
+          }
+        }
+      }
+
+      function highlightCard(sessionId) {
+        document.querySelectorAll(".visitor-card").forEach((card) => {
+          card.classList.remove(
+            "ring-2",
+            "ring-emerald-500",
+            "border-emerald-500",
+          );
+        });
+
+        const selected = document.querySelector(
+          `[data-session-id="${sessionId}"]`,
+        );
+        if (selected) {
+          selected.classList.add(
+            "ring-2",
+            "ring-emerald-500",
+            "border-emerald-500",
+          );
+        }
+      }
+
+      function focusVisitor(sessionId) {
+        const visitor = latestVisitors.find(
+          (item) => item.session_id === sessionId,
+        );
+        if (!visitor) return;
+
+        if (visitor.latitude == null || visitor.longitude == null) {
+          alert("This visitor has no location yet.");
+          return;
+        }
+
+        selectedSessionId = sessionId;
+        updateMarkerColors();
+        updateMarkerZIndex();
+        highlightCard(sessionId);
+
+        const latlng = [visitor.latitude, visitor.longitude];
+        map.setView(latlng, 16, { animate: true });
+
+        const marker = markers.get(sessionId);
+        if (marker) {
+          marker.openPopup();
+        }
+      }
+
+      function renderList(data) {
+        latestVisitors = data;
+        const wrap = document.getElementById("visitorList");
+
+        if (!data.length) {
+          wrap.innerHTML = '<p class="text-slate-400">No visitors yet.</p>';
+          return;
+        }
+
+        wrap.innerHTML = data
+          .map(
+            (item, index) => `
+        <button
+          class="visitor-card w-full text-left border border-slate-800 rounded-xl p-3 bg-slate-950 hover:bg-slate-900 transition"
+          data-session-id="${item.session_id}"
+        >
+          <p class="font-semibold text-white mb-1">#${index + 1} - ${item.display_name || "Anonymous"}</p>
+          <p><span class="text-white font-medium">Session:</span> ${item.session_id}</p>
+          <p><span class="text-white font-medium">Latitude:</span> ${item.latitude ?? "-"}</p>
+          <p><span class="text-white font-medium">Longitude:</span> ${item.longitude ?? "-"}</p>
+          <p><span class="text-white font-medium">Accuracy:</span> ${item.accuracy ?? "-"} m</p>
+          <p><span class="text-white font-medium">Last Location Update:</span> ${item.location_updated_at ?? "-"}</p>
+          <p><span class="text-white font-medium">Last Seen:</span> ${item.last_seen_at ?? "-"}</p>
+        </button>
+      `,
+          )
+          .join("");
+
+        document.querySelectorAll(".visitor-card").forEach((card) => {
+          card.addEventListener("click", () => {
+            const sessionId = card.getAttribute("data-session-id");
+            focusVisitor(sessionId);
+          });
+        });
+
+        if (selectedSessionId) {
+          highlightCard(selectedSessionId);
+        }
+      }
+
+      function upsertMarker(item) {
+        if (item.latitude == null || item.longitude == null) {
+          return;
+        }
+
+        const key = item.session_id;
+        const latlng = [item.latitude, item.longitude];
+        const label = item.display_name || item.session_id.slice(0, 8);
+
+        const popupHtml = `
+        <div style="min-width:220px">
+          <strong>${label}</strong><br/>
+          <b>Session:</b> ${item.session_id}<br/>
+          <b>Latitude:</b> ${item.latitude}<br/>
+          <b>Longitude:</b> ${item.longitude}<br/>
+          <b>Accuracy:</b> ${item.accuracy ?? "-"} m<br/>
+          <b>Updated:</b> ${item.location_updated_at ?? "-"}
+        </div>
+      `;
+
+        if (markers.has(key)) {
+          const marker = markers.get(key);
+          marker.setLatLng(latlng).bindPopup(popupHtml);
+        } else {
+          const newMarker = L.marker(latlng, {
+            icon: key === selectedSessionId ? selectedIcon : defaultIcon,
+            zIndexOffset: key === selectedSessionId ? 999 : 0,
+          })
+            .addTo(map)
+            .bindPopup(popupHtml);
+
+          newMarker.on("click", () => {
+            selectedSessionId = key;
+            updateMarkerColors();
+            updateMarkerZIndex();
+            highlightCard(key);
+          });
+
+          markers.set(key, newMarker);
+        }
+      }
+
+      function clearMissingMarkers(data) {
+        const activeIds = new Set(data.map((item) => item.session_id));
+
+        for (const [key, marker] of markers.entries()) {
+          if (!activeIds.has(key)) {
+            map.removeLayer(marker);
+            markers.delete(key);
+          }
+        }
+
+        if (selectedSessionId && !activeIds.has(selectedSessionId)) {
+          selectedSessionId = null;
+        }
+      }
+
+      async function loadInitial() {
+        const response = await fetch(
+          `/api/tushar/locations?key=${encodeURIComponent(adminKey)}`,
+        );
+
+        if (!response.ok) {
+          alert("Unauthorized. Check admin key.");
+          return;
+        }
+
+        const data = await response.json();
+
+        renderList(data);
+        clearMissingMarkers(data);
+        data.forEach(upsertMarker);
+        updateMarkerColors();
+        updateMarkerZIndex();
+
+        const valid = data.filter(
+          (item) => item.latitude != null && item.longitude != null,
+        );
+        if (valid.length > 0 && !selectedSessionId) {
+          const bounds = L.latLngBounds(
+            valid.map((item) => [item.latitude, item.longitude]),
+          );
+          map.fitBounds(bounds, { padding: [30, 30] });
+        }
+      }
+
+      document.getElementById("loadBtn").addEventListener("click", async () => {
+        adminKey = document.getElementById("adminKey").value.trim();
+
+        if (!adminKey) {
+          alert("Please enter admin key.");
+          return;
+        }
+
+        await loadInitial();
+        socket.emit("admin:join", adminKey);
+      });
+
+      socket.on("admin:init", (data) => {
+        renderList(data);
+        clearMissingMarkers(data);
+        data.forEach(upsertMarker);
+        updateMarkerColors();
+        updateMarkerZIndex();
+      });
+
+      socket.on("location:update", async () => {
+        await loadInitial();
+      });
+
+      socket.on("admin:error", (message) => {
+        alert(message);
+      });
+    </script>
+  </body>
+</html>
